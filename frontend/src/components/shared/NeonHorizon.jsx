@@ -13,7 +13,9 @@ import { createNeonHorizon } from '../../utils/neonHorizon';
 // `eggs="idle"` opts in to the occasional easter egg drifting past while the
 // backdrop idles (sign-in, landing hero). Leave it off anywhere text is being
 // read over the canvas. `skip` jumps a running warp straight to its exit flash.
-export default function NeonHorizon({ phase = 'idle', variant = 'full', eggs = false, skip = false, className = '' }) {
+// `rewind` is a counter: each new non-zero value plays the Rewind opening
+// (the field running backwards) once.
+export default function NeonHorizon({ phase = 'idle', variant = 'full', eggs = false, skip = false, rewind = 0, className = '' }) {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
 
@@ -36,6 +38,10 @@ export default function NeonHorizon({ phase = 'idle', variant = 'full', eggs = f
   useEffect(() => {
     if (skip) engineRef.current?.skip();
   }, [skip]);
+
+  useEffect(() => {
+    if (rewind) engineRef.current?.rewind();
+  }, [rewind]);
 
   return (
     <canvas

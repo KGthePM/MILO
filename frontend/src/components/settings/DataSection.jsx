@@ -11,6 +11,7 @@ import { tvApi } from '../../api/tvApi';
 import { podcastApi } from '../../api/podcastApi';
 import { bookApi } from '../../api/bookApi';
 import { TMDB_ENABLED } from '../../api/tmdbLookup';
+import { rewindYearFor } from '../../utils/rewindStats';
 import tmdbLogo from '../../assets/tmdb-logo.svg';
 
 // Base columns shared by every export; each content type appends its own.
@@ -100,6 +101,24 @@ export default function DataSection({ session, onSignOut }) {
 
   return (
     <div className="space-y-8 max-w-2xl">
+      <section>
+        <h3 className="text-white font-semibold mb-2">Rewind</h3>
+        <p className="text-white/60 text-sm mb-4">
+          Your year in movies, TV, podcasts and books, played back as a story.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          {[rewindYearFor(), rewindYearFor() - 1].map((y) => (
+            <Link
+              key={y}
+              to={`/rewind?year=${y}`}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg glass border border-white/10 text-white/80 hover:text-white hover:bg-white/10 text-sm transition-all"
+            >
+              <span className="font-mono text-[11px] tracking-[0.2em] text-neon-magenta">◀◀</span> Rewind {y}
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <section>
         <h3 className="text-white font-semibold mb-2">Import</h3>
         <p className="text-white/60 text-sm mb-4">

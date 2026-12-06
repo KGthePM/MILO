@@ -43,6 +43,30 @@ const CRUISE_SPEED = 18;
 // reschedules its hand-off to this.
 export const WARP_SKIP_MS = Math.round(WARP_MS * (1 - EXIT_START));
 
+// MILO Rewind's opening: the field brakes, runs backwards (stars streaming
+// away into the horizon, VHS tracking bands rolling over it), then eases
+// back to forward idle. The engine returns to idle on its own when it ends.
+export const REWIND_MS = 2600;
+const REWIND_SPEED = 12;
+
+function rewindCurve(p) {
+  const ease = (t) => t * t * (3 - 2 * t);
+  if (p < 0.14) {
+    const e = ease(p / 0.14);
+    return { speedMul: 1 - e, trail: 0.02, tracking: 0 };
+  }
+  if (p < 0.34) {
+    const q = (p - 0.14) / 0.2;
+    return { speedMul: -REWIND_SPEED * q * q, trail: 0.02 + 0.9 * q, tracking: q };
+  }
+  if (p < 0.78) {
+    const q = (p - 0.34) / 0.44;
+    return { speedMul: -REWIND_SPEED, trail: 0.92 + 0.1 * Math.sin(q * Math.PI * 5), tracking: 1 };
+  }
+  const q = ease((p - 0.78) / 0.22);
+  return { speedMul: -REWIND_SPEED + (REWIND_SPEED + 1) * q, trail: 0.92 * (1 - q) + 0.02, tracking: 1 - q };
+}
+
 export function prefersReducedMotion() {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -122,7 +146,7 @@ const STAR_COLORS = [
  * @param {{variant?: 'full'|'calm', fpsCap?: number, eggs?: 'idle'|false}} [options]
  *   eggs: 'idle' adds the occasional easter-egg drift-by while idling. The
  *   warp always gets its eggs.
- * @returns {{setPhase: (p: 'idle'|'warp') => void, skip: () => void, destroy: () => void}}
+ * @returns {{setPhase: (p: 'idle'|'warp') => void, skip: () => void, rewind: () => void, destroy: () => void}}
  */
 export function createNeonHorizon(canvas, options = {}) {
   const variant = options.variant === 'calm' ? 'calm' : 'full';
@@ -132,7 +156,7 @@ export function createNeonHorizon(canvas, options = {}) {
   const idleFps = options.fpsCap || (IS_NATIVE ? 30 : 60);
 
   const ctx = canvas.getContext('2d', { alpha: true });
-  if (!ctx) return { setPhase() {}, skip() {}, destroy() {} };
+  if (!ctx) return { setPhase() {}, skip() {}, rewind() {}, destroy() {} };
 
   const reduced = prefersReducedMotion();
   // Never on the calm variant or under reduced motion (which draws one static
@@ -151,6 +175,7 @@ export function createNeonHorizon(canvas, options = {}) {
   let startedAt = 0;
   let phase = 'idle';
   let warpStart = 0;
+  let rewindStart = 0;
   let parallaxTarget = 0, parallax = 0;
   let running = false;
   let destroyed = false;
@@ -256,6 +281,18 @@ export function createNeonHorizon(canvas, options = {}) {
     let fEff = f;
     let flash = 0;
     let roll = 0;
+    let tracking = 0;
+    if (phase === 'rewind' && !reduced) {
+      const p = (now - rewindStart) / REWIND_MS;
+      if (p >= 1) {
+        phase = 'idle';
+      } else {
+        const c = rewindCurve(clamp(p, 0, 1));
+        speedMul = c.speedMul;
+        trailFactor = c.trail;
+        tracking = c.tracking;
+      }
+    }
     if (phase === 'warp' && !reduced) {
       const c = warpCurve(clamp((now - warpStart) / WARP_MS, 0, 1));
       speedMul = c.speedMul;
@@ -301,8 +338,10 @@ export function createNeonHorizon(canvas, options = {}) {
 
     drawHorizonLine(cx, bootAlpha, flare);
     drawFloor(cx, fEff, bootP, bootAlpha);
-    drawStars(cx, fEff, trailFactor, bootAlpha);
+    drawStars(cx, fEff, trailFactor, bootAlpha, speedMul < 0 ? -1 : 1);
     eggs.draw(ctx, now, { cx, vpY, f, fEff, w, h, camY: CAM_Y, alpha: bootAlpha });
+
+    if (tracking > 0) drawTracking(now, tracking);
 
     if (flash > 0) {
       // Untilted, so the white-out covers the corners even mid-roll.
@@ -390,7 +429,23 @@ export function createNeonHorizon(canvas, options = {}) {
     }
   }
 
-  function drawStars(cx, fEff, trailFactor, bootAlpha) {
+  // VHS tracking: a few soft horizontal bands crawling up the frame. Plain
+  // fillRects — no filters, no shadowBlur.
+  function drawTracking(now, amt) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      const t = (now / (900 + i * 370) + i * 0.37) % 1;
+      const y = h * (1 - t);
+      const bh = 6 + i * 10;
+      ctx.globalAlpha = amt * (0.05 + 0.03 * i);
+      ctx.fillStyle = i === 1 ? 'rgb(255, 0, 110)' : 'rgb(170, 230, 255)';
+      ctx.fillRect(0, y, w, bh);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawStars(cx, fEff, trailFactor, bootAlpha, dir = 1) {
     ctx.lineCap = 'round';
     ctx.globalAlpha = bootAlpha;
     const trailLen = baseSpeed * trailFactor * 8;
@@ -402,7 +457,8 @@ export function createNeonHorizon(canvas, options = {}) {
       if (a < 0.02) continue;
       const x1 = cx + (s.x * fEff) / z;
       const y1 = vpY + (s.y * fEff) / z;
-      const z2 = z + trailLen;
+      // In reverse the stars recede, so the streak trails toward the viewer.
+      const z2 = Math.max(0.16, z + trailLen * dir);
       const x2 = cx + (s.x * fEff) / z2;
       const y2 = vpY + (s.y * fEff) / z2;
       const c = s.c;
@@ -419,13 +475,19 @@ export function createNeonHorizon(canvas, options = {}) {
 
   function advance(dt, speedMul) {
     const speed = baseSpeed * speedMul;
-    scroll = (scroll + speed * dt) % RUNG_CELL;
+    scroll = (((scroll + speed * dt) % RUNG_CELL) + RUNG_CELL) % RUNG_CELL;
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
       s.z -= speed * dt * 1.35;
       if (s.z <= Z_NEAR * 0.5) {
         const n = spawnStar(starXR, starYR, false);
         s.x = n.x; s.y = n.y; s.z = n.z; s.c = n.c; s.s = n.s;
+      } else if (s.z > Z_FAR_STARS) {
+        // Running backwards: re-enter from just behind the camera, where the
+        // projection puts almost every star off-screen, so they stream in
+        // from the edges instead of popping into view.
+        const n = spawnStar(starXR, starYR, false);
+        s.x = n.x; s.y = n.y; s.z = Z_NEAR * 0.5 + Math.random() * 0.3; s.c = n.c; s.s = n.s;
       }
     }
   }
@@ -434,7 +496,7 @@ export function createNeonHorizon(canvas, options = {}) {
   function frame(now) {
     if (destroyed) return;
     raf = requestAnimationFrame(frame);
-    const fps = phase === 'warp' ? 60 : idleFps;
+    const fps = phase === 'warp' || phase === 'rewind' ? 60 : idleFps;
     const interval = 1000 / fps - 1;
     const dtMs = now - last;
     if (dtMs < interval) return;
@@ -518,6 +580,12 @@ export function createNeonHorizon(canvas, options = {}) {
         warpStart = performance.now();
         eggs.startWarp(warpStart, WARP_MS);
       }
+    },
+    // Play the Rewind opening once. A no-op under reduced motion.
+    rewind() {
+      if (reduced || phase === 'warp') return;
+      phase = 'rewind';
+      rewindStart = performance.now();
     },
     // Jump a running warp to its exit so the flash still plays.
     skip() {

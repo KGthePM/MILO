@@ -9,6 +9,8 @@ const DEFAULTS = {
   onboarding: DEFAULT_ONBOARDING,
   // Which insight each content type's Stats tile headlines, keyed by type.
   statsHeadline: {},
+  // Years whose Rewind banner was dismissed, e.g. { 2026: true }.
+  rewindDismissed: {},
 };
 
 const listeners = new Set();
@@ -25,6 +27,7 @@ export function loadUserPrefs() {
       ...parsed,
       genreColors: { ...(parsed.genreColors || {}) },
       statsHeadline: { ...(parsed.statsHeadline || {}) },
+      rewindDismissed: { ...(parsed.rewindDismissed || {}) },
       onboarding: {
         ...DEFAULT_ONBOARDING,
         ...(parsed.onboarding || {}),
@@ -99,4 +102,17 @@ export function setStatsHeadline(contentType, id) {
   if (id) statsHeadline[contentType] = id;
   else delete statsHeadline[contentType];
   saveUserPrefs({ ...prefs, statsHeadline });
+}
+
+// --- Rewind banner -----------------------------------------------------------
+// Dismissing hides the seasonal banner for that year only. Rewind itself stays
+// reachable from Timeline and Settings.
+
+export function isRewindDismissed(year) {
+  return !!loadUserPrefs().rewindDismissed[year];
+}
+
+export function dismissRewind(year) {
+  const prefs = loadUserPrefs();
+  saveUserPrefs({ ...prefs, rewindDismissed: { ...prefs.rewindDismissed, [year]: true } });
 }

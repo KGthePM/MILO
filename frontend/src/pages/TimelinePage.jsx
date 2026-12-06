@@ -7,6 +7,7 @@ import { usePodcasts } from '../utils/PodcastContext';
 import { useBooks } from '../utils/BookContext';
 import CombinedTimeline from '../components/timeline/CombinedTimeline';
 import FloatingCommandBar from '../components/shared/FloatingCommandBar';
+import RewindBanner from '../components/rewind/RewindBanner';
 import { CONTENT_TYPES, TYPE_ICONS } from '../utils/contentTypes';
 
 const FILTERS = [
@@ -57,6 +58,7 @@ export default function TimelinePage() {
               </span>
             </h1>
             <p className="text-white/60">Your complete history on one timeline</p>
+            <RewindBanner always />
           </div>
         </motion.header>
 

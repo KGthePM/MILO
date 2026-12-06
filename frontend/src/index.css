@@ -409,7 +409,26 @@ input::placeholder, textarea::placeholder {
   will-change: transform;
 }
 
+/* --- Rewind progress ------------------------------------------------------
+   The active story segment fills over its card's duration; animationend
+   advances the story, and animation-play-state pauses it on hold. A
+   transform, so it never repaints. RewindStory skips it entirely under
+   reduced motion (the viewer taps instead), and the block below backs that up. */
+@keyframes milo-rewind-progress {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.rewind-progress {
+  transform-origin: left center;
+  animation-name: milo-rewind-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .rewind-progress {
+    animation: none;
+  }
   .auth-power-on-cyan,
   .auth-power-on-magenta,
   .auth-sheen,

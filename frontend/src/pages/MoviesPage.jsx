@@ -14,6 +14,7 @@ import FloatingCommandBar from '../components/shared/FloatingCommandBar';
 import EmptyState from '../components/shared/EmptyState';
 import SkeletonGrid from '../components/shared/SkeletonGrid';
 import useAddFromQuery from '../components/onboarding/useAddFromQuery';
+import RewindBanner from '../components/rewind/RewindBanner';
 
 function MoviesPageContent() {
   const { movies, analytics, loading, error, fetchMovies, fetchAnalytics } = useMovies();
@@ -236,6 +237,8 @@ function MoviesPageContent() {
             <p className="text-white/60">Track, discover, and analyze your movie journey</p>
           </div>
         </motion.header>
+
+        <RewindBanner />
 
         <Stats analytics={analytics} type="movie" loading={loading} />
 

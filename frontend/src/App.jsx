@@ -8,6 +8,7 @@ import LandingPage from './pages/LandingPage';
 import SettingsPage from './pages/SettingsPage';
 import FriendsPage from './pages/FriendsPage';
 import FriendProfilePage from './pages/FriendProfilePage';
+import RewindPage from './pages/RewindPage';
 import AuthGate from './components/AuthGate';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import MiloAssistantFab from './components/shared/MiloAssistantFab';
@@ -62,6 +63,7 @@ function GatedApp() {
                 <Route path="/books" element={<BooksPage />} />
                 <Route path="/timeline" element={<TimelinePage />} />
                 <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/rewind" element={<RewindPage />} />
                 {IS_CLOUD && <Route path="/friends" element={<FriendsPage />} />}
                 {IS_CLOUD && <Route path="/friends/:friendId" element={<FriendProfilePage />} />}
               </Routes>
