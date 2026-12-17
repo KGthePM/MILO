@@ -21,11 +21,13 @@ import { PodcastProvider } from './utils/PodcastContext';
 import { BookProvider } from './utils/BookContext';
 import { IS_CLOUD } from './utils/mode';
 import { IS_NATIVE } from './utils/native';
+import GoatCounterTracker from './utils/goatcounter';
 
 function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <GoatCounterTracker />
       <Routes>
         {/* Public marketing page — rendered outside the auth gate.
             Web only: inside the Capacitor app the route redirects to /, so
